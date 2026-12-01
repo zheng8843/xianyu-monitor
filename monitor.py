@@ -86,7 +86,11 @@ def main():
 
     log.info("调用 Apify 搜索: %s", keywords)
     run = client.actor(ACTOR).call(run_input=run_input)
-    ds_id = run.get("defaultDatasetId")
+    # 新版 apify-client 返回 Run 对象, 旧版返回 dict, 两种都兼容
+    if isinstance(run, dict):
+        ds_id = run.get("defaultDatasetId")
+    else:
+        ds_id = getattr(run, "default_dataset_id", None) or getattr(run, "defaultDatasetId", None)
     items = list(client.dataset(ds_id).iterate_items()) if ds_id else []
     log.info("返回 %d 条新商品", len(items))
 
