@@ -1,0 +1,48 @@
+name: 闲鱼商品监控
+
+# 定时触发: 每10分钟跑一次 (GitHub免费额度每repo每月2000分钟, 10分钟一次 = 每月4320次 ≈ 43200分钟, 公开仓库免费额度够用)
+# 如果你的仓库是私有仓库, 可以改成每15或20分钟一次 (免费额度是每月2000分钟)
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # 每10分钟
+  workflow_dispatch:         # 也支持手动点按钮触发
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 运行监控脚本
+        run: python monitor.py
+        env:
+          # ===== 这里也可以用 GitHub Secrets 存敏感信息 =====
+          # 如果不想把推送配置写在 config.json 里, 可以在仓库 Settings → Secrets 里加, 然后这里读
+          # KEYWORDS: ${{ secrets.KEYWORDS }}   # 用 | 分隔多个关键词, 如 "iPhone|iPad"
+          # PRICE_MIN: ${{ secrets.PRICE_MIN }}
+          # PRICE_MAX: ${{ secrets.PRICE_MAX }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+
+      # 如果发现新商品, 把 seen.json 提交回去 (持久化去重记录)
+      - name: 保存已推送记录
+        if: always()
+        run: |
+          if [ -f seen.json ]; then
+            git config --local user.email "github-actions[bot]@users.noreply.github.com"
+            git config --local user.name "github-actions[bot]"
+            git add seen.json
+            git diff --cached --quiet || git commit -m "chore: update seen records"
+            git push || echo "skip push (may be no new items)"
+          fi

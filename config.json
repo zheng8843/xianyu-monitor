@@ -1,0 +1,25 @@
+{
+  "_comment": "把这个文件里的配置改成你自己的就行, 每一项都有注释说明",
+
+  "keywords": ["iPhone 15", "大疆 Osmo", "iPad Pro 2024"],
+
+  "_keywords_comment": "你想搜的关键词, 可以写多个, 每个都会被单独搜索一次",
+
+  "price_min": 1000,
+  "price_max": 5000,
+
+  "_price_comment": "价格范围, 单位元. price_min=0 表示不限最低, price_max=999999 表示不限最高",
+
+  "max_pages": 2,
+
+  "_max_pages_comment": "每个关键词翻几页, 每页30条. 建议1-3, 太多容易被限流",
+
+  "_push_comment": "===== 推送配置 (至少填一个) =====",
+
+  "ntfy_topic": "",
+  "_ntfy_comment": "推荐! 免费无需注册. 填一个随机字符串就行(比如 fish-zhangsan-42). 手机装 'ntfy' APP, 订阅这个 topic 就能收消息",
+
+  "tg_bot_token": "",
+  "tg_chat_id": "",
+  "_tg_comment": "用Telegram推送的话, 先找 BotFather 创建机器人拿到 token, 再给机器人发消息后用 @userinfobot 拿到 chat_id"
+}
