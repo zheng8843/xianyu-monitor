@@ -16,10 +16,16 @@
 
   "_push_comment": "===== 推送配置 (至少填一个) =====",
 
+  "serverchan_key": "",
+  "_serverchan_comment": "【最推荐! 国内微信推送】打开 https://sct.ftqq.com 微信扫码登录, 点 SendKey 页面复制那串 SCU... 开头的粘贴这里. 免费每天5条, 捡漏够用. 主力机微信会收到服务号推送.",
+
+  "pushplus_token": "",
+  "_pushplus_comment": "【国内备用】打开 https://www.pushplus.plus 微信扫码, 复制 token 粘贴这里",
+
   "ntfy_topic": "",
-  "_ntfy_comment": "推荐! 免费无需注册. 填一个随机字符串就行(比如 fish-zhangsan-42). 手机装 'ntfy' APP, 订阅这个 topic 就能收消息",
+  "_ntfy_comment": "需要翻墙才能用, 国内别填",
 
   "tg_bot_token": "",
   "tg_chat_id": "",
-  "_tg_comment": "用Telegram推送的话, 先找 BotFather 创建机器人拿到 token, 再给机器人发消息后用 @userinfobot 拿到 chat_id"
+  "_tg_comment": "需要翻墙才能用, 国内别填"
 }

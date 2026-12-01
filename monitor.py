@@ -205,9 +205,17 @@ class XianyuSearch:
 # 推送模块
 # ============================================================
 class PushNotifier:
-    """支持 ntfy.sh (免费) 和 Telegram 两种推送"""
+    """
+    支持 4 种推送渠道 (按推荐顺序):
+      1. Server酱 (国内微信推送, 最推荐! sct.ftqq.com)
+      2. PushPlus (国内微信推送 pushplus.plus)
+      3. ntfy.sh (需翻墙)
+      4. Telegram (需翻墙)
+    """
 
     def __init__(self, config):
+        self.serverchan_key = config.get("serverchan_key", "")      # Server酱 SendKey
+        self.pushplus_token = config.get("pushplus_token", "")     # PushPlus token
         self.ntfy_topic = config.get("ntfy_topic", "")
         self.tg_bot_token = config.get("tg_bot_token", "")
         self.tg_chat_id = config.get("tg_chat_id", "")
@@ -216,6 +224,16 @@ class PushNotifier:
         """向所有已配置的通道推送一条消息"""
         success = False
 
+        # ==== 国内优先 ====
+        if self.serverchan_key:
+            if self._push_serverchan(title, body, url):
+                success = True
+
+        if self.pushplus_token:
+            if self._push_pushplus(title, body, url):
+                success = True
+
+        # ==== 备用 (需翻墙) ====
         if self.ntfy_topic:
             if self._push_ntfy(title, body, url):
                 success = True
@@ -225,12 +243,69 @@ class PushNotifier:
                 success = True
 
         if not success:
-            log.warning("⚠️ 没有配置任何推送渠道 (ntfy / Telegram), 新商品只会输出到日志")
+            log.warning("⚠️ 没有配置任何推送渠道, 新商品只会输出到日志")
+            log.warning("   推荐注册 Server酱: https://sct.ftqq.com (微信扫码, 国内直连)")
 
         return success
 
+    # ----------------------------------------------------------
+    # Server酱 (国内微信推送, 最推荐!)
+    # https://sct.ftqq.com
+    # ----------------------------------------------------------
+    def _push_serverchan(self, title, body, url=None):
+        try:
+            desp = body.replace("\n", "\n\n")  # Markdown 需要空行
+            if url:
+                desp += f"\n\n[点击查看商品]({url})"
+            resp = requests.post(
+                f"https://sctapi.ftqq.com/{self.serverchan_key}.send",
+                data={"title": title, "desp": desp},
+                timeout=10,
+            )
+            data = resp.json()
+            if data.get("code") == 0:
+                log.info(f"📱 Server酱(微信) 推送成功")
+                return True
+            else:
+                log.error(f"❌ Server酱 推送失败: {data}")
+                return False
+        except Exception as e:
+            log.error(f"❌ Server酱 推送异常: {e}")
+            return False
+
+    # ----------------------------------------------------------
+    # PushPlus (国内微信推送, 备用)
+    # https://www.pushplus.plus
+    # ----------------------------------------------------------
+    def _push_pushplus(self, title, body, url=None):
+        try:
+            content = body
+            if url:
+                content += f"\n🔗 {url}"
+            resp = requests.post(
+                "http://www.pushplus.plus/send",
+                json={
+                    "token": self.pushplus_token,
+                    "title": title,
+                    "content": content,
+                },
+                timeout=10,
+            )
+            data = resp.json()
+            if data.get("code") == 200:
+                log.info(f"📱 PushPlus(微信) 推送成功")
+                return True
+            else:
+                log.error(f"❌ PushPlus 推送失败: {data}")
+                return False
+        except Exception as e:
+            log.error(f"❌ PushPlus 推送异常: {e}")
+            return False
+
+    # ----------------------------------------------------------
+    # ntfy.sh (需翻墙)
+    # ----------------------------------------------------------
     def _push_ntfy(self, title, body, url=None):
-        """通过 ntfy.sh 推送到手机"""
         try:
             full_body = body
             if url:
@@ -250,11 +325,13 @@ class PushNotifier:
             log.info(f"📱 ntfy 推送成功")
             return True
         except Exception as e:
-            log.error(f"❌ ntfy 推送失败: {e}")
+            log.error(f"❌ ntfy 推送失败 (需要翻墙?): {e}")
             return False
 
+    # ----------------------------------------------------------
+    # Telegram (需翻墙)
+    # ----------------------------------------------------------
     def _push_telegram(self, title, body, url=None):
-        """通过 Telegram Bot 推送"""
         try:
             text = f"<b>{title}</b>\n\n{body}"
             if url:
@@ -273,7 +350,7 @@ class PushNotifier:
             log.info(f"📱 Telegram 推送成功")
             return True
         except Exception as e:
-            log.error(f"❌ Telegram 推送失败: {e}")
+            log.error(f"❌ Telegram 推送失败 (需要翻墙?): {e}")
             return False
 
 
@@ -342,7 +419,8 @@ def run_once():
 
     log.info(f"📋 监控关键词: {keywords}")
     log.info(f"💰 价格范围: ¥{cfg.get('price_min', 0)} ~ ¥{cfg.get('price_max', '∞')}")
-    log.info(f"📡 推送: ntfy={'yes' if cfg.get('ntfy_topic') else 'no'} | TG={'yes' if cfg.get('tg_bot_token') else 'no'}")
+    log.info(f"📡 推送: Server酱={'yes' if cfg.get('serverchan_key') else 'no'} | PushPlus={'yes' if cfg.get('pushplus_token') else 'no'}")
+    log.info(f"📡       ntfy={'yes' if cfg.get('ntfy_topic') else 'no'} | TG={'yes' if cfg.get('tg_bot_token') else 'no'}")
 
     # 1. 初始化搜索客户端
     try:
@@ -357,7 +435,7 @@ def run_once():
 
     # 3. 搜索所有关键词
     notifier = PushNotifier(cfg)
-    new_count = 0
+    new_items = []  # 先收集所有新商品, 最后合并推一条 (节省免费额度)
 
     for kw in keywords:
         max_pages = cfg.get("max_pages", 2)
@@ -372,24 +450,43 @@ def run_once():
                     log.debug(f"💸 价格不匹配, 跳过: [{item['price_text']}] {item['title'][:30]}")
                     continue
 
-                # 新商品! 推送 & 记录
-                title = f"🎣 [闲鱼] {item['title'][:40]}"
-                body = (
-                    f"🔑 关键词: {item['keyword']}\n"
-                    f"💰 价格: {item['price_text']}\n"
-                    f"🧑‍💼 卖家: {item['seller']}\n"
-                    f"🆔 {item['item_id']}"
-                )
-                notifier.send(title, body, item["url"])
+                # 新商品! 加入列表等最后统一推送
+                new_items.append(item)
                 seen.add(item["item_id"])
-                new_count += 1
 
             # 每个请求之间稍微停一下, 避免被限流
             time.sleep(2)
 
-    # 4. 保存历史
+    # 4. 合并推送 (一次发多条 → 省 Server酱/PushPlus 额度)
+    if new_items:
+        if len(new_items) == 1:
+            # 只有一条, 正常推
+            item = new_items[0]
+            title = f"🎣 闲鱼新货: {item['title'][:35]}"
+            body = (
+                f"🔑 关键词: {item['keyword']}\n"
+                f"💰 价格: {item['price_text']}\n"
+                f"🧑‍💼 卖家: {item['seller']}"
+            )
+            notifier.send(title, body, item["url"])
+        else:
+            # 多条合并成一条推送
+            title = f"🎣 闲鱼上新 {len(new_items)} 条好货!"
+            body_parts = []
+            for i, item in enumerate(new_items, 1):
+                body_parts.append(
+                    f"**{i}. {item['title'][:40]}**\n"
+                    f"   💰 {item['price_text']} · 🔑 {item['keyword']}\n"
+                    f"   🔗 [查看商品]({item['url']})"
+                )
+            body = "\n\n".join(body_parts)
+            notifier.send(title, body)
+    else:
+        log.info("😅 本次没有新商品, 下次再看")
+
+    # 5. 保存历史
     save_seen(seen)
-    log.info(f"✅ 本次推送新商品 {new_count} 条, 累计已记录 {len(seen)} 条")
+    log.info(f"✅ 本次发现 {len(new_items)} 条新商品, 累计已记录 {len(seen)} 条")
     log.info("=" * 50)
 
 
